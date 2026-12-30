@@ -1,0 +1,36 @@
+# Local stack: the gateway API, PostgreSQL 16 with pgvector (decision log and catalog),
+# and an OPA decision point that loads only the platform authz bundle (not the tests).
+# Run: docker compose up --build   then open http://localhost:19033/docs
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: policy
+      POSTGRES_PASSWORD: policy-local
+      POSTGRES_DB: policy
+    ports: ["25033:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U policy -d policy"]
+      interval: 3s
+      retries: 20
+
+  opa:
+    image: openpolicyagent/opa:0.70.0-static
+    command: ["run", "--server", "--addr", "0.0.0.0:8181", "--log-level", "info", "/policies/authz.rego"]
+    volumes:
+      - ./policies/platform/authz.rego:/policies/authz.rego:ro
+    expose: ["8181"]
+
+  api:
+    build: .
+    environment:
+      POLICY_DATABASE_URL: postgresql://policy:policy-local@postgres:5432/policy
+      POLICY_OPA_URL: http://opa:8181
+      POLICY_OPA_TIMEOUT_S: "1.0"
+      POLICY_OPA_RETRIES: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opa:
+        condition: service_started
+    ports: ["19033:8000"]
