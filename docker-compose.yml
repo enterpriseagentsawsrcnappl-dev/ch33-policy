@@ -1,6 +1,6 @@
 # Local stack: the gateway API, PostgreSQL 16 with pgvector (decision log and catalog),
 # and an OPA decision point that loads only the platform authz bundle (not the tests).
-# Run: docker compose up --build   then open http://localhost:19033/docs
+# Run: docker compose up --build   then open http://localhost:18033 (UI) or http://localhost:19033/docs (Swagger)
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -34,3 +34,19 @@ services:
       opa:
         condition: service_started
     ports: ["19033:8000"]
+
+  # React UI (Vite preview on port 18033). It proxies /api and /docs to the api service.
+  ui:
+    build: ./ui
+    image: ch33-policy-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["18033:18033"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18033/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

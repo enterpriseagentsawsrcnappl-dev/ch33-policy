@@ -60,6 +60,34 @@ curl -s "${ANA[@]}" -X POST localhost:19033/v1/tools/ticket.create/invoke -d '{"
 curl -s "${ANA[@]}" localhost:19033/v1/decisions
 ```
 
+## UI
+
+A React console in `ui/` (Vite, React 18, TypeScript, Vitest), built on the ch30 shell. It runs on **port 18033**
+and proxies `/api/*` to the API (port 19033 on the host), plus `/openapi.json` and `/docs`.
+
+```bash
+docker compose up --build          # api, postgres, opa and ui
+open http://localhost:18033        # the UI
+```
+
+Or run the UI alone against a running API: `cd ui && npm ci && API_PROXY_TARGET=http://localhost:19033 npm run dev`
+(`npm test`, `npm run build` for the checks).
+
+Left menu, in order:
+
+- **Overview**: the decision flow (animated SVG, static when reduced motion is set), status cards for the API,
+  OPA, the catalog and the decision log, and a **policy simulation** panel. Pick a caller and a tool and see the
+  allow or deny decision with its reasons and policy version. `executed` is always false. "Simulate every tool" runs
+  the same route for each tool.
+- **API reference**: every operation from `/openapi.json` with its tags, models, documented errors and a filter,
+  plus a link to Swagger UI at `/docs`.
+- **Knowledge Base**: **Term glossary** (17 terms with file locations), **About this Project** (purpose, PRD, what is
+  implemented, the README's "Not exercised" list, acceptance criteria with status), **Tools & Frameworks** (versions
+  from `pyproject.toml` and `ui/package.json`), and **Code explainer** (file by file, the request flow, and the tests).
+- **Check My Understanding** (bottom of the menu): 8 multiple-choice questions with explanations.
+
+Screenshots of these pages are in [Screenshots](#screenshots).
+
 ## Endpoints
 
 All routes have a summary, tags and typed models in `/docs` and `/openapi.json`. Errors use `{"code", "message"}`.
@@ -118,6 +146,14 @@ pytest -q tests/unit --cov=app --cov-report=term
 
 Without `opa` on PATH: 90 passed, 2 skipped. Coverage excludes only `PostgresStore` (marked `pragma: no cover`, exercised only by the
 compose stack, as the conventions allow). `app/aws.py` is counted, at 86%.
+
+UI (offline, no backend; run from `ui/`):
+
+```
+npm ci
+npm test        # 7 files, 42 tests: glossary, quiz, OpenAPI fixture, simulator, routing
+npm run build   # typecheck, then vite build
+```
 
 ### Acceptance criteria as tests
 
@@ -189,5 +225,29 @@ the gateway and the store are inside `app/`.
 app/        config, store, pdp, tools, seed, agent (gateway), aws (CloudWatch), mcp_server, main (API)
 policies/   platform/authz.rego and authz_test.rego
 tests/unit/ pytest suite; PDP stub and OPA live check (skipped without opa)
-docs/       architecture, request flow, decision states, MCP invocations
+ui/         React UI on port 18033: pages/, content/ (glossary, about, tools, code, quiz), api/, src/test/openapi.json
+docs/       architecture, request flow, decision states, MCP invocations, screenshots
 ```
+
+## Screenshots
+
+**Compose verification (31 Dec 2026):** `docker compose up --build` started the API and PostgreSQL containers, and `GET http://localhost:19033/health/live` returned HTTP 200. Statements elsewhere in this README that say the stack was not run describe the original build pass; this check ran afterwards.
+
+![Swagger UI](docs/screenshots/swagger.png)
+
+Swagger UI (`/docs`), captured from the running docker compose stack.
+
+### UI screenshots
+
+Taken with Chrome headless from the running compose stack (`http://localhost:18033`).
+
+| Page | Screenshot |
+|---|---|
+| Overview (status cards, decision flow, policy simulation) | ![Overview](docs/screenshots/overview.png) |
+| API reference (every operation from `/openapi.json`) | ![API reference](docs/screenshots/api-reference.png) |
+| Knowledge Base: Term glossary | ![Term glossary](docs/screenshots/kb-glossary.png) |
+| Knowledge Base: About this Project | ![About this Project](docs/screenshots/kb-about.png) |
+| Knowledge Base: Tools & Frameworks | ![Tools and frameworks](docs/screenshots/kb-tools.png) |
+| Knowledge Base: Code explainer | ![Code explainer](docs/screenshots/kb-code.png) |
+| Check My Understanding | ![Check My Understanding](docs/screenshots/check-my-understanding.png) |
+
